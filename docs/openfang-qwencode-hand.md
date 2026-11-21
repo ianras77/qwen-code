@@ -1,8 +1,8 @@
 # Qwen Code in OpenFang
 
-Qwen Code is the native coding executor behind `qwencode-hand`. Hermes routes
-and supervises requests; OpenFang owns durable hand jobs, schedules, manifests,
-dependency gates, and execution records.
+Qwen Code is a focused coding client directed by Hermes. An optional OpenFang
+hand can invoke the same wrapper as a subordinate integration; Hermes remains
+the system director and RassyIntelligence remains model truth.
 
 ## Installed path
 
@@ -15,9 +15,9 @@ dependency gates, and execution records.
 - Managed OpenFang skill: `config/qwencode/skills/openfang-handoff/SKILL.md`
 - Operator context: `config/qwencode/server-operator-profile.md`
 
-The CLI wrapper sources the RassyMind credential at runtime and exports it only
+The CLI wrapper sources the RassyIntelligence credential at runtime and exports it only
 to the Qwen process. Never copy credentials into prompts, settings, reports, or
-shell output. The setup reconciler atomically updates the managed RassyMind
+shell output. The setup reconciler atomically updates the managed RassyIntelligence
 entries in the isolated Qwen settings, preserves unrelated settings/providers,
 and installs the OpenFang handoff skill. Run it with:
 
@@ -35,17 +35,15 @@ results. Qwen Code uses the selected route for the actual repository work:
 | --------------- | --------------------------------------- | ------: |
 | `rassy-code`    | Main implementation and tool-heavy work |  65,536 |
 | `rassy-mind`    | Deep architecture and long reviews      |  65,536 |
-| `rassy-fast`    | Repo scouting and capacity fallback     |  65,536 |
-| `rassy-quick`   | Small summaries and bounded tasks       |  65,536 |
+| `rassy-fast`    | Bounded repo scouting                   |  32,768 |
 | `rassy-utility` | Lightweight support work                |  32,768 |
 
 Qwen Code's provider entries carry their own `contextWindowSize`, timeout, and
 output budget. The provider layer is sealed, so a top-level setting or an
 environment override does not fill missing fields on a listed provider model.
-The reconciler keeps those per-route values explicit. For `rassy-code` and
-`rassy-mind`, Qwen Code may fall back to `rassy-fast` on retryable capacity
-responses (429/503/529). Set `QWENCODE_FALLBACK_MODELS` to override the fallback
-list, or to an empty value to disable it.
+The reconciler keeps those per-route values explicit. Requests remain on the
+selected lane after capacity errors; automatic fallback could silently change
+the model, context or tool behavior without request-specific qualification.
 
 ## Native Qwen Code behavior
 
@@ -56,8 +54,8 @@ contains no global MCP servers, so its baseline remains focused; a repository's
 own MCP configuration is subject to Qwen Code's trust rules. Set
 `QWENCODE_BARE=1` only for isolated diagnostics.
 
-The default approval mode is `plan`. Use `auto-edit` only when the OpenFang job
-explicitly authorizes a bounded patch; never use `yolo` as a workaround.
+The default approval mode is `plan`. Use `auto-edit` only when Hermes has
+explicitly authorized a bounded patch; never use `yolo` as a workaround.
 Normal runs do not enable OpenAI wire logging or debug output. Enable
 `QWENCODE_OPENAI_LOGGING=1` only for a bounded diagnostic and protect the
 resulting logs.
@@ -74,11 +72,9 @@ Prefer a message file so shell quoting cannot change the request:
   --message-file /path/to/handoff.md
 ```
 
-OpenFang's coding-job generator uses this wrapper for repository scouting,
-selected-file edits, runtime preflight, and final review. Its runner preserves
-the dependency graph and its report/ledger artifacts. Qwencode reports the
-source or review evidence; runtime status is only marked proven when the
-requested runtime surfaces were actually checked.
+Hermes can delegate repository scouting, selected-file edits and code review to
+this wrapper. Qwen Code reports source evidence; runtime status is only marked
+proven when the requested runtime surfaces were actually checked.
 
 ## Operational checks
 
@@ -88,5 +84,6 @@ python3 /data/apps/qwencode/scripts/configure-qwencode-rassymind.py --check
 ```
 
 Live qualification should use a small read-only task first, then a disposable
-worktree task when verifying edit mode. Capture the requested model, any
-capacity fallback, approval mode, final output, tool result, and Git diff.
+worktree task when verifying edit mode. Capture the requested canonical model,
+approval mode, response status, tool result and Git diff. Do not retain prompts
+or response content in qualification logs.

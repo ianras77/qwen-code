@@ -84,7 +84,7 @@ def test_wrapper_injects_operator_profile_as_system_context(tmp_path: Path) -> N
     result = run_invoke(fake_qwen, "Inspect the web-bat app.", QWEN_FAKE_ARGS_FILE=str(args_path))
 
     assert result.returncode == 0, result.stderr
-    assert "OpenFang owns durable hand workflows" in result.stdout
+    assert "Hermes is the master assistant and director" in result.stdout
     assert "Never print credentials" in result.stdout
     assert "Inspect the web-bat app." in result.stdout
     args = args_path.read_text(encoding="utf-8")
@@ -101,7 +101,7 @@ def test_wrapper_can_omit_operator_profile(tmp_path: Path) -> None:
     assert "Say only RAW_PROMPT." in result.stdout
 
 
-def test_wrapper_uses_coding_lane_with_capacity_fallback(tmp_path: Path) -> None:
+def test_wrapper_uses_coding_lane_without_cross_lane_fallback(tmp_path: Path) -> None:
     fake_qwen = make_fake_qwen(tmp_path)
     args_path = tmp_path / "args.txt"
     result = run_invoke(fake_qwen, "Review a bounded code change.", QWEN_FAKE_ARGS_FILE=str(args_path))
@@ -110,7 +110,7 @@ def test_wrapper_uses_coding_lane_with_capacity_fallback(tmp_path: Path) -> None
     args = args_path.read_text(encoding="utf-8").splitlines()
     assert args[args.index("--model") + 1] == "rassy-code"
     assert args[args.index("--approval-mode") + 1] == "plan"
-    assert args[args.index("--fallback-model") + 1] == "rassy-fast"
+    assert "--fallback-model" not in args
     assert "--bare" not in args
 
 
@@ -138,7 +138,7 @@ def test_qwen_memory_and_operator_profile_align_on_roles() -> None:
     profile = PROFILE.read_text(encoding="utf-8")
     memory = QWEN_MEMORY.read_text(encoding="utf-8")
 
-    for phrase in ["Hermes", "OpenFang", "Qwen Code", "Runtipi", "Never print credentials"]:
+    for phrase in ["Hermes", "RassyIntelligence", "Qwen Code", "Runtipi", "Never print credentials"]:
         assert phrase in profile
-    for phrase in ["OpenFang owns live/runtime proof", "Hermes provides the supervised operator boundary"]:
+    for phrase in ["Hermes is the master assistant and director", "RassyIntelligence is the authenticated model"]:
         assert phrase in memory

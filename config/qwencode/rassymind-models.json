@@ -16,7 +16,7 @@
     {
       "id": "rassy-mind",
       "name": "Rassy Mind",
-      "description": "Deep architecture and long-form reasoning; capacity fallback is Rassy Fast.",
+      "description": "Deep architecture and long-form reasoning at its locked 65K context.",
       "context_window_size": 65536,
       "timeout_ms": 300000,
       "max_retries": 2,
@@ -25,19 +25,10 @@
     {
       "id": "rassy-fast",
       "name": "Rassy Fast",
-      "description": "Responsive repo scouting and fallback for busy deep lanes.",
-      "context_window_size": 65536,
+      "description": "Responsive bounded work at its locked 32K context.",
+      "context_window_size": 32768,
       "timeout_ms": 180000,
       "max_retries": 2,
-      "max_output_tokens": 2048
-    },
-    {
-      "id": "rassy-quick",
-      "name": "Rassy Quick",
-      "description": "Low-latency summaries and simple bounded tasks.",
-      "context_window_size": 65536,
-      "timeout_ms": 120000,
-      "max_retries": 1,
       "max_output_tokens": 2048
     },
     {

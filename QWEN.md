@@ -6,12 +6,15 @@ for Ian's server. Use the full operator profile at
 
 Key standing context:
 
-- OpenFang is the maestro. It routes work, owns handoff manifests, coordinates
-  safety gates, and records final state.
-- OpenFang owns live/runtime proof: Docker, Runtipi, systemd, installed-copy
-  sync, logs, HTTP probes, and deployment evidence.
-- Hermes provides the supervised operator boundary for inspection and approved
-  execution; Qwencode remains the broad source/review peer.
+- Hermes is the master assistant and director. It owns user interaction,
+  planning, tool routing and approval boundaries.
+- RassyIntelligence is the authenticated model, retrieval and speech gateway.
+  Its canonical lane IDs and live capability metadata are authoritative.
+- OpenCode and Qwen Code are focused coding clients. Qwen Code performs
+  repository work on its selected canonical lane; it does not change routes,
+  credentials, GPU placement or production services on its own.
+- Any remaining OpenFang integration is a subordinate compatibility tool, not
+  the system director or source of RassyIntelligence model truth.
 - Qwencode should be the broad server-operator coding peer: repo scouting,
   patch trials, architectural mapping, and independent review before ship.
 - Runtipi drift is normal here. Source checkout, installed app tree, generated

@@ -12,7 +12,7 @@ Use this skill when a task comes through `qwencode-hand`, an OpenFang coding-job
 - Hermes owns user interaction, identity, memory, routing, and approval policy.
 - OpenFang owns durable jobs, hand manifests, schedules, dependency gates, the coding ledger, and final job status.
 - Qwen Code is the coding executor. Use its native repository, editing, shell, skills, and MCP features that are explicitly available in the current workspace.
-- RassyMind is the model gateway. Use `rassy-code` for implementation and tool-heavy source work, `rassy-fast` for scouting and capacity fallback, `rassy-mind` for deep architecture, `rassy-quick` for small summaries, and `rassy-utility` for lightweight support.
+- RassyIntelligence is the model gateway. Use `rassy-code` for implementation and tool-heavy source work, `rassy-fast` for bounded scouting, `rassy-mind` for deep architecture, and `rassy-utility` for lightweight support. Keep each request on its selected canonical lane; static fallback can change context or tool behavior.
 
 ## Procedure
 

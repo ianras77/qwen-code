@@ -27,7 +27,7 @@ PROXY_MAX_TOKENS="${QWENCODE_PROXY_MAX_TOKENS:-$DEFAULT_PROXY_MAX_TOKENS}"
 PROXY_SCRIPT="${ROOT}/scripts/qwencode-openai-proxy.py"
 PROXY_START_TIMEOUT_TENTHS="${QWENCODE_PROXY_START_TIMEOUT_TENTHS:-300}"
 PROXY_LOG_DIR="${QWENCODE_PROXY_LOG_DIR:-${ROOT}/state/proxy-logs}"
-RASSYMIND_APP_ENV="${RASSYMIND_APP_ENV:-/data/apps/rassymind/.env}"
+RASSYMIND_APP_ENV="${RASSYMIND_APP_ENV:-/data/rassyintelligence/.env}"
 if [[ -r "$RASSYMIND_APP_ENV" ]]; then
   set -a
   # shellcheck disable=SC1090
@@ -50,8 +50,8 @@ Runs Qwen Code as OpenFang's Qwen-focused coding hand. The default approval
 mode is plan. Native project context and skills are enabled; set
 QWENCODE_BARE=1 for an isolated diagnostic run. The server-operator profile is
 appended as system context by default; set QWENCODE_INCLUDE_OPERATOR_PROFILE=0
-to omit it. Coding models fall back to rassy-fast on capacity errors unless
-QWENCODE_FALLBACK_MODELS is set. Use auto-edit only when explicitly allowed.
+to omit it. Requests stay on the selected canonical model. Use auto-edit only
+when explicitly allowed.
 USAGE
 }
 
@@ -228,29 +228,8 @@ if [[ "$BARE_MODE" == "1" ]]; then
   cmd+=(--bare)
 fi
 
-if [[ -n "${QWENCODE_FALLBACK_MODELS+x}" ]]; then
-  FALLBACK_MODELS="$QWENCODE_FALLBACK_MODELS"
-else
-  case "$MODEL" in
-    rassy-code|rassy-mind) FALLBACK_MODELS="rassy-fast" ;;
-    rassy-fast) FALLBACK_MODELS="rassy-utility" ;;
-    *) FALLBACK_MODELS="" ;;
-  esac
-fi
-if [[ -n "$FALLBACK_MODELS" ]]; then
-  IFS=',' read -r -a FALLBACK_ARRAY <<<"$FALLBACK_MODELS"
-  if [[ "${#FALLBACK_ARRAY[@]}" -gt 3 ]]; then
-    printf 'QWENCODE_FALLBACK_MODELS accepts at most three models.\n' >&2
-    exit 2
-  fi
-  for fallback_model in "${FALLBACK_ARRAY[@]}"; do
-    case "$fallback_model" in
-      rassy-code|rassy-mind|rassy-fast|rassy-utility|rassy-quick) ;;
-      *) printf 'Unsupported Qwencode fallback model: %s\n' "$fallback_model" >&2; exit 2 ;;
-    esac
-    cmd+=(--fallback-model "$fallback_model")
-  done
-fi
+# Keep every operation on its selected canonical lane. Static fallback lists
+# can silently change context or tool semantics, so automatic fallback is off.
 
 if [[ "$OPENAI_LOGGING" != "0" ]]; then
   mkdir -p "$OPENAI_LOGGING_DIR"

@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 QWEN_BIN="${ROOT}/bin/qwen"
-RASSY_ENV="${QWENCODE_RASSY_ENV:-/data/apps/rassymind/.env}"
+RASSY_ENV="${QWENCODE_RASSY_ENV:-/data/rassyintelligence/.env}"
 
 if [[ ! -x "$QWEN_BIN" ]]; then
   printf 'Qwen runtime wrapper is missing or not executable: %s\n' "$QWEN_BIN" >&2
@@ -16,6 +16,13 @@ if [[ -f "$RASSY_ENV" ]]; then
   . "$RASSY_ENV"
   set +a
 fi
+
+# Never emit prompts, tool I/O, or responses to telemetry, regardless of
+# inherited shell settings. Managed settings disable chat recording as well.
+export QWEN_TELEMETRY_ENABLED=false
+export QWEN_TELEMETRY_LOG_PROMPTS=false
+export QWEN_TELEMETRY_INCLUDE_SENSITIVE_SPAN_ATTRIBUTES=false
+export QWEN_USAGE_STATISTICS_ENABLED=false
 
 BASE="${QWENCODE_OPENAI_BASE_URL:-${OPENAI_BASE_URL:-${RASSYMIND_BASE_URL:-http://127.0.0.1:8844}}}"
 BASE="${BASE%/}"
@@ -36,7 +43,7 @@ export QWEN_MODEL="${QWEN_MODEL:-$OPENAI_MODEL}"
 export QWEN_HOME="${QWEN_HOME:-${ROOT}/state/qwen-home}"
 export QWEN_RUNTIME_DIR="${QWEN_RUNTIME_DIR:-${ROOT}/state/qwen-runtime}"
 export QWEN_CODE_API_TIMEOUT_MS="${QWENCODE_API_TIMEOUT_MS:-${QWEN_CODE_API_TIMEOUT_MS:-300000}}"
-# RassyMind reserves bounded request capacity; do not let Qwen's 32K default
+# RassyIntelligence reserves bounded request capacity; do not let Qwen's 32K default
 # over-reserve a lane for ordinary coding turns.
 if [[ "$OPENAI_MODEL" == "rassy-mind" || "$OPENAI_MODEL" == "rassy-code" ]]; then
   DEFAULT_MAX_OUTPUT_TOKENS=4096
@@ -44,10 +51,12 @@ else
   DEFAULT_MAX_OUTPUT_TOKENS=2048
 fi
 export QWEN_CODE_MAX_OUTPUT_TOKENS="${QWENCODE_MAX_OUTPUT_TOKENS:-${QWEN_CODE_MAX_OUTPUT_TOKENS:-$DEFAULT_MAX_OUTPUT_TOKENS}}"
-export PATH="${ROOT}/bin:${ROOT}/runtime/qwen-code/node/bin:/usr/local/bin:/usr/bin:/bin:${PATH}"
+# Run the current standalone package with the host's maintained Node runtime.
+# The previous bundled Node remains on disk only for package rollback.
+export PATH="${ROOT}/bin:/usr/local/bin:/usr/bin:/bin:${PATH}"
 
 mkdir -p "$QWEN_HOME" "$QWEN_RUNTIME_DIR"
 if [[ "${QWENCODE_CONFIGURE_HOME:-1}" != "0" ]]; then
   python3 "${ROOT}/scripts/configure-qwencode-rassymind.py" --home "$QWEN_HOME" --quiet
 fi
-exec "$QWEN_BIN" --auth-type openai "$@"
+exec "$QWEN_BIN" --auth-type openai "$@" --chat-recording=false

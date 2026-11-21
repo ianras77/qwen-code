@@ -12,6 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 MODEL_CATALOG = ROOT / "config" / "qwencode" / "rassymind-models.json"
 DEFAULT_HOME = ROOT / "state" / "qwen-home"
 SKILL_SOURCE = ROOT / "config" / "qwencode" / "skills" / "openfang-handoff" / "SKILL.md"
+RETIRED_MODEL_IDS = {
+    "rassy-quick",
+    "rassy-agent", "rassy-codex", "rassy-architect", "rassy-general",
+    "rassy-codex-lite", "rassy-worker", "rassy-worker-code",
+    "rassy-summarizer", "rassy-audio", "rassy-embed-query",
+    "qwen3-embed", "qwen3-embed-query",
+}
 
 
 def desired_model(row: dict, base_url: str) -> dict:
@@ -35,13 +42,32 @@ def desired_model(row: dict, base_url: str) -> dict:
 
 def reconcile(existing: dict, catalog: dict) -> dict:
     result = dict(existing)
+
+    # Keep conversation content out of local history and telemetry even when
+    # upstream defaults change. The wrapper also enforces these telemetry
+    # switches in the process environment so inherited settings cannot enable
+    # content export.
+    general = dict(result.get("general") or {})
+    general.update({"chatRecording": False, "enableAutoUpdate": False})
+    result["general"] = general
+    telemetry = dict(result.get("telemetry") or {})
+    telemetry.update({
+        "enabled": False,
+        "logPrompts": False,
+        "includeSensitiveSpanAttributes": False,
+    })
+    result["telemetry"] = telemetry
+    privacy = dict(result.get("privacy") or {})
+    privacy["usageStatisticsEnabled"] = False
+    result["privacy"] = privacy
+
     providers = dict(result.get("modelProviders") or {})
     auth_type = catalog["provider"]
     current = providers.get(auth_type, [])
     if not isinstance(current, list):
         current = []
 
-    managed = {row["id"] for row in catalog["models"]}
+    managed = {row["id"] for row in catalog["models"]} | RETIRED_MODEL_IDS
     preserved = [row for row in current if not isinstance(row, dict) or row.get("id") not in managed]
     providers[auth_type] = preserved + [
         desired_model(row, catalog["base_url"]) for row in catalog["models"]

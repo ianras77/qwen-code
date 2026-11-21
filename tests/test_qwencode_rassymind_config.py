@@ -28,6 +28,7 @@ def test_reconcile_registers_role_models_and_keeps_other_settings() -> None:
         "modelProviders": {
             "openai": [
                 {"id": "rassy-code", "name": "stale duplicate"},
+                {"id": "rassy-quick", "name": "retired route"},
                 {"id": "custom-local", "name": "Keep me"},
             ],
             "anthropic": [{"id": "preserve-provider"}],
@@ -38,13 +39,20 @@ def test_reconcile_registers_role_models_and_keeps_other_settings() -> None:
     openai_models = result["modelProviders"]["openai"]
     by_id = {row["id"]: row for row in openai_models}
 
-    assert set(by_id) == {"custom-local", "rassy-code", "rassy-mind", "rassy-fast", "rassy-quick", "rassy-utility"}
+    assert set(by_id) == {"custom-local", "rassy-code", "rassy-mind", "rassy-fast", "rassy-utility"}
     assert by_id["custom-local"]["name"] == "Keep me"
     assert result["modelProviders"]["anthropic"] == [{"id": "preserve-provider"}]
     assert by_id["rassy-code"]["generationConfig"]["contextWindowSize"] == 65536
     assert by_id["rassy-code"]["generationConfig"]["samplingParams"]["max_tokens"] == 4096
+    assert by_id["rassy-fast"]["generationConfig"]["contextWindowSize"] == 32768
     assert by_id["rassy-utility"]["generationConfig"]["contextWindowSize"] == 32768
     assert result["model"]["name"] == "rassy-code"
+    assert result["general"]["chatRecording"] is False
+    assert result["general"]["enableAutoUpdate"] is False
+    assert result["telemetry"]["enabled"] is False
+    assert result["telemetry"]["logPrompts"] is False
+    assert result["telemetry"]["includeSensitiveSpanAttributes"] is False
+    assert result["privacy"]["usageStatisticsEnabled"] is False
 
 
 def test_runtime_reconciler_installs_models_skill_and_preserves_private_config(tmp_path: Path) -> None:
@@ -58,6 +66,12 @@ def test_runtime_reconciler_installs_models_skill_and_preserves_private_config(t
     assert result.returncode == 0, result.stderr
     live = json.loads(settings.read_text())
     assert live["mcpServers"]["private"]["url"] == "http://127.0.0.1"
+    assert live["general"]["chatRecording"] is False
+    assert live["general"]["enableAutoUpdate"] is False
+    assert live["telemetry"]["enabled"] is False
+    assert live["telemetry"]["logPrompts"] is False
+    assert live["telemetry"]["includeSensitiveSpanAttributes"] is False
+    assert live["privacy"]["usageStatisticsEnabled"] is False
     assert (home / "skills/openfang-handoff/SKILL.md").is_file()
 
     check = subprocess.run([sys.executable, str(SCRIPT), "--home", str(home), "--check"], capture_output=True, text=True, check=False)

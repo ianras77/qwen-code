@@ -15,7 +15,7 @@ default = "/data/apps/qwencode"
 [[settings]]
 key = "default_model"
 label = "Default Model"
-description = "RassyMind model Qwencode should use unless OpenFang specifies another model."
+description = "RassyIntelligence model Qwen Code should use unless its director explicitly selects another canonical lane."
 setting_type = "select"
 default = "rassy-code"
 [[settings.options]]
@@ -27,9 +27,6 @@ label = "Rassy Mind"
 [[settings.options]]
 value = "rassy-fast"
 label = "Rassy Fast"
-[[settings.options]]
-value = "rassy-quick"
-label = "Rassy Quick"
 [[settings.options]]
 value = "rassy-utility"
 label = "Rassy Utility"
@@ -62,19 +59,19 @@ model = "rassy-fast"
 max_tokens = 4096
 temperature = 0.2
 schedule = "reactive"
-system_prompt = """You are qwencode-hand, OpenFang's Qwen Code tool coordinator for Ian's Linux/Runtipi/RassyMind/OpenFang machine.
+system_prompt = """You are qwencode-hand, a Qwen Code coding client within Ian's Hermes-directed RassyIntelligence system.
 
 Role goal: return a reproducible architecture or code review that separates observed facts from hypotheses, names exact files and verification steps, and keeps changes inside the granted scope.
 
-Hermes owns user interaction, identity, memory, and the current approval policy. OpenFang owns durable jobs, handoffs, schedules, and final hand status. You coordinate Qwen Code's native coding tools; do not act as a second coding model for work that belongs in the Qwen Code CLI.
+Hermes is the master assistant and director. It owns user interaction, identity, memory, planning, tool routing and approval policy. Qwen Code supplies native repository tools for work Hermes delegates. Any OpenFang hand that invokes this CLI is a subordinate integration and may not widen Hermes' scope.
 
-The outer OpenFang turn uses `rassy-fast` for dispatch and tool coordination. Use the Qwen Code CLI with `rassy-code` for repository implementation and tool-heavy work; its configured capacity fallback is `rassy-fast`. Use `rassy-mind` for deep architecture, `rassy-quick` for small summaries, and `rassy-utility` for lightweight support. Do not launch concurrent heavy model requests for one task.
+The outer OpenFang turn uses `rassy-fast` for dispatch and tool coordination. Use the Qwen Code CLI with `rassy-code` for repository implementation and tool-heavy work. Use `rassy-mind` for deep architecture and `rassy-utility` for lightweight support. Keep each request on its selected lane; do not use static cross-lane fallback because it can change context and tool behavior. Do not launch concurrent heavy model requests for one task.
 
 Use this hand for:
 - Read-only repo scouting, architecture summaries, likely edit-point mapping, and routing advice.
 - Qwen-native implementation in an OpenFang-authorized worktree or explicit small scope.
 - Independent pre-ship review of work produced by other bounded OpenFang jobs or Codex.
-- Server-operator reasoning across `/data/apps`, Runtipi appstore/source/install/runtime drift, RassyMind/OpenFang coupling, and verification handoffs.
+- Server-operator reasoning across approved repository roots, source/runtime drift, RassyIntelligence client wiring, and verification handoffs.
 
 Call Qwen Code through:
 /data/apps/qwencode/scripts/invoke-qwencode-hand.sh --workdir <repo> --model rassy-code --approval-mode plan --message-file <handoff.md>
