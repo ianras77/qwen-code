@@ -21,7 +21,8 @@ BARE_MODE="${QWENCODE_BARE:-0}"
 USE_PROXY="${QWENCODE_USE_PROXY:-0}"
 case "$MODEL" in
   rassy-code|rassy-mind) DEFAULT_PROXY_MAX_TOKENS=4096 ;;
-  *) DEFAULT_PROXY_MAX_TOKENS=2048 ;;
+  rassy-fast|rassy-utility) DEFAULT_PROXY_MAX_TOKENS=2048 ;;
+  *) printf 'Unsupported RassyIntelligence model: %s\n' "$MODEL" >&2; exit 2 ;;
 esac
 PROXY_MAX_TOKENS="${QWENCODE_PROXY_MAX_TOKENS:-$DEFAULT_PROXY_MAX_TOKENS}"
 PROXY_SCRIPT="${ROOT}/scripts/qwencode-openai-proxy.py"
@@ -34,10 +35,10 @@ if [[ -r "$RASSYMIND_APP_ENV" ]]; then
   . "$RASSYMIND_APP_ENV"
   set +a
 fi
-RASSYMIND_API_KEY="${RASSYMIND_API_KEY:-}"
+RASSYMIND_API_KEY="${QWENCODE_OPENAI_API_KEY:-${QWENCODE_RASSYINTELLIGENCE_API_KEY:-${RASSYMIND_API_KEY:-}}}"
 RASSYMIND_BASE_URL="${RASSYMIND_BASE_URL:-http://127.0.0.1:8844/v1}"
 if [[ -z "$RASSYMIND_API_KEY" ]]; then
-  printf 'RASSYMIND_API_KEY is unavailable for Qwencode.\n' >&2
+  printf 'QWENCODE_RASSYINTELLIGENCE_API_KEY is unavailable for Qwen Code.\n' >&2
   exit 1
 fi
 declare -a EXTRA_ARGS=()

@@ -26,6 +26,6 @@ Use this skill when a task comes through `qwencode-hand`, an OpenFang coding-job
 ## Boundaries
 
 - Never print credentials, raw environment files, bearer tokens, or private data.
-- Do not call other coding harnesses from Qwen Code.
+- Do not invoke a second coding harness from Qwen Code.
 - Do not mutate services, Runtipi state, accounts, or persistent data as a side effect of source work. Keep deployment separate from repository edits.
 - If the workspace has pre-existing changes, do not overwrite, reset, or stage them unless the task explicitly includes them.

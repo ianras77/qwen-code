@@ -39,9 +39,8 @@ def test_reconcile_registers_role_models_and_keeps_other_settings() -> None:
     openai_models = result["modelProviders"]["openai"]
     by_id = {row["id"]: row for row in openai_models}
 
-    assert set(by_id) == {"custom-local", "rassy-code", "rassy-mind", "rassy-fast", "rassy-utility"}
-    assert by_id["custom-local"]["name"] == "Keep me"
-    assert result["modelProviders"]["anthropic"] == [{"id": "preserve-provider"}]
+    assert set(by_id) == {"rassy-code", "rassy-mind", "rassy-fast", "rassy-utility"}
+    assert set(result["modelProviders"]) == {"openai"}
     assert by_id["rassy-code"]["generationConfig"]["contextWindowSize"] == 65536
     assert by_id["rassy-code"]["generationConfig"]["samplingParams"]["max_tokens"] == 4096
     assert by_id["rassy-fast"]["generationConfig"]["contextWindowSize"] == 32768

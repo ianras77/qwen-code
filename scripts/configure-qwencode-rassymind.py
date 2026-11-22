@@ -12,15 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 MODEL_CATALOG = ROOT / "config" / "qwencode" / "rassymind-models.json"
 DEFAULT_HOME = ROOT / "state" / "qwen-home"
 SKILL_SOURCE = ROOT / "config" / "qwencode" / "skills" / "openfang-handoff" / "SKILL.md"
-RETIRED_MODEL_IDS = {
-    "rassy-quick",
-    "rassy-agent", "rassy-codex", "rassy-architect", "rassy-general",
-    "rassy-codex-lite", "rassy-worker", "rassy-worker-code",
-    "rassy-summarizer", "rassy-audio", "rassy-embed-query",
-    "qwen3-embed", "qwen3-embed-query",
-}
-
-
 def desired_model(row: dict, base_url: str) -> dict:
     return {
         "id": row["id"],
@@ -61,17 +52,13 @@ def reconcile(existing: dict, catalog: dict) -> dict:
     privacy["usageStatisticsEnabled"] = False
     result["privacy"] = privacy
 
-    providers = dict(result.get("modelProviders") or {})
     auth_type = catalog["provider"]
-    current = providers.get(auth_type, [])
-    if not isinstance(current, list):
-        current = []
-
-    managed = {row["id"] for row in catalog["models"]} | RETIRED_MODEL_IDS
-    preserved = [row for row in current if not isinstance(row, dict) or row.get("id") not in managed]
-    providers[auth_type] = preserved + [
+    # This managed profile sends inference only to RassyIntelligence. Remove
+    # stale providers and ad-hoc local models instead of preserving alternate
+    # backends that could silently escape the locked server lanes.
+    providers = {auth_type: [
         desired_model(row, catalog["base_url"]) for row in catalog["models"]
-    ]
+    ]}
     result["modelProviders"] = providers
 
     default_row = next(row for row in catalog["models"] if row["id"] == catalog["default_model"])

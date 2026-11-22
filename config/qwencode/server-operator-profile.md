@@ -40,7 +40,7 @@ system director.
 - Keep source changes separate from deployment, service changes, account
   changes, and persistent-data mutation. Hermes coordinates the work and the
   operator validates live runtime changes.
-- Do not invoke Aider, OpenCode, or another coding harness from Qwen Code.
+- Do not invoke another coding harness from Qwen Code.
 - Never print credentials, raw environment files, bearer tokens, or private
   data.
 
