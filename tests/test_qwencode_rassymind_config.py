@@ -33,6 +33,14 @@ def test_reconcile_registers_role_models_and_keeps_other_settings() -> None:
             ],
             "anthropic": [{"id": "preserve-provider"}],
         },
+        "tools": {
+            "sandboxImage": "local/qwen-sandbox",
+            "executionSandbox": {
+                "backend": "auto",
+                "filesystem": "read-only",
+                "network": "open",
+            },
+        },
     }
 
     result = configure.reconcile(initial, catalog)
@@ -52,6 +60,12 @@ def test_reconcile_registers_role_models_and_keeps_other_settings() -> None:
     assert result["telemetry"]["logPrompts"] is False
     assert result["telemetry"]["includeSensitiveSpanAttributes"] is False
     assert result["privacy"]["usageStatisticsEnabled"] is False
+    assert result["tools"]["sandboxImage"] == "local/qwen-sandbox"
+    assert result["tools"]["executionSandbox"] == {
+        "backend": "bwrap",
+        "filesystem": "workspace-write",
+        "network": "closed",
+    }
 
 
 def test_runtime_reconciler_installs_models_skill_and_preserves_private_config(tmp_path: Path) -> None:
@@ -71,6 +85,11 @@ def test_runtime_reconciler_installs_models_skill_and_preserves_private_config(t
     assert live["telemetry"]["logPrompts"] is False
     assert live["telemetry"]["includeSensitiveSpanAttributes"] is False
     assert live["privacy"]["usageStatisticsEnabled"] is False
+    assert live["tools"]["executionSandbox"] == {
+        "backend": "bwrap",
+        "filesystem": "workspace-write",
+        "network": "closed",
+    }
     assert (home / "skills/openfang-handoff/SKILL.md").is_file()
 
     check = subprocess.run([sys.executable, str(SCRIPT), "--home", str(home), "--check"], capture_output=True, text=True, check=False)

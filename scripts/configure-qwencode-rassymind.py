@@ -52,6 +52,17 @@ def reconcile(existing: dict, catalog: dict) -> dict:
     privacy["usageStatisticsEnabled"] = False
     result["privacy"] = privacy
 
+    # Keep model-issued tools inside the active workspace and prevent shell
+    # tools from reaching the host network. This is an operator-level setting;
+    # Qwen Code intentionally ignores workspace overrides for this policy.
+    tools = dict(result.get("tools") or {})
+    tools["executionSandbox"] = {
+        "backend": "bwrap",
+        "filesystem": "workspace-write",
+        "network": "closed",
+    }
+    result["tools"] = tools
+
     auth_type = catalog["provider"]
     # This managed profile sends inference only to RassyIntelligence. Remove
     # stale providers and ad-hoc local models instead of preserving alternate
