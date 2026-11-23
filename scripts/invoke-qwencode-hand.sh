@@ -6,13 +6,15 @@ QWENCODE_BIN="${QWENCODE_BIN:-${ROOT}/bin/qwencode}"
 WORKDIR="$PWD"
 MESSAGE=""
 MESSAGE_FILE=""
+PARALLEL_TASKS_FILE="${QWENCODE_PARALLEL_TASKS_FILE:-}"
 SESSION_ID="${QWENCODE_SESSION_ID:-}"
 APPROVAL_MODE="${QWENCODE_APPROVAL_MODE:-plan}"
 MODEL="${QWENCODE_MODEL:-${QWENCODE_OPENAI_MODEL:-rassy-code}}"
-TIMEOUT_SECONDS="${QWENCODE_HAND_TIMEOUT_SECONDS:-900}"
+TIMEOUT_SECONDS="${QWENCODE_HAND_TIMEOUT_SECONDS:-3600}"
+MAX_SESSION_TURNS="${QWENCODE_MAX_SESSION_TURNS:-100}"
 OUTPUT_FORMAT="${QWENCODE_OUTPUT_FORMAT:-text}"
 ATTEMPTS="${QWENCODE_HAND_ATTEMPTS:-1}"
-API_TIMEOUT_MS="${QWENCODE_API_TIMEOUT_MS:-300000}"
+API_TIMEOUT_MS="${QWENCODE_API_TIMEOUT_MS:-900000}"
 INCLUDE_OPERATOR_PROFILE="${QWENCODE_INCLUDE_OPERATOR_PROFILE:-1}"
 OPERATOR_PROFILE="${QWENCODE_OPERATOR_PROFILE:-${ROOT}/config/qwencode/server-operator-profile.md}"
 OPENAI_LOGGING="${QWENCODE_OPENAI_LOGGING:-0}"
@@ -26,21 +28,27 @@ case "$MODEL" in
 esac
 PROXY_MAX_TOKENS="${QWENCODE_PROXY_MAX_TOKENS:-$DEFAULT_PROXY_MAX_TOKENS}"
 PROXY_SCRIPT="${ROOT}/scripts/qwencode-openai-proxy.py"
+PARALLEL_HELPER="${ROOT}/scripts/rassy-parallel-delegate.py"
 PROXY_START_TIMEOUT_TENTHS="${QWENCODE_PROXY_START_TIMEOUT_TENTHS:-300}"
 PROXY_LOG_DIR="${QWENCODE_PROXY_LOG_DIR:-${ROOT}/state/proxy-logs}"
 RASSYMIND_APP_ENV="${RASSYMIND_APP_ENV:-/data/rassyintelligence/.env}"
 if [[ -r "$RASSYMIND_APP_ENV" ]]; then
-  set -a
+  set +a
   # shellcheck disable=SC1090
   . "$RASSYMIND_APP_ENV"
   set +a
 fi
-RASSYMIND_API_KEY="${QWENCODE_OPENAI_API_KEY:-${QWENCODE_RASSYINTELLIGENCE_API_KEY:-${RASSYMIND_API_KEY:-}}}"
+RASSYMIND_API_KEY="${QWENCODE_OPENAI_API_KEY:-${QWENCODE_RASSYINTELLIGENCE_API_KEY:-}}"
 RASSYMIND_BASE_URL="${RASSYMIND_BASE_URL:-http://127.0.0.1:8844/v1}"
 if [[ -z "$RASSYMIND_API_KEY" ]]; then
   printf 'QWENCODE_RASSYINTELLIGENCE_API_KEY is unavailable for Qwen Code.\n' >&2
   exit 1
 fi
+export QWENCODE_RASSYINTELLIGENCE_API_KEY="$RASSYMIND_API_KEY"
+if [[ -n "${QWENCODE_PARALLEL_API_KEY:-}" ]]; then
+  export QWENCODE_PARALLEL_API_KEY
+fi
+export RASSYMIND_BASE_URL
 declare -a EXTRA_ARGS=()
 
 usage() {
@@ -52,7 +60,9 @@ mode is plan. Native project context and skills are enabled; set
 QWENCODE_BARE=1 for an isolated diagnostic run. The server-operator profile is
 appended as system context by default; set QWENCODE_INCLUDE_OPERATOR_PROFILE=0
 to omit it. Requests stay on the selected canonical model. Use auto-edit only
-when explicitly allowed.
+when explicitly allowed. An optional --parallel-tasks-file runs bounded,
+read-only lane analyses before Qwen Code starts and passes their results as
+untrusted context; Qwen Code itself remains inside the configured sandbox.
 USAGE
 }
 
@@ -99,6 +109,10 @@ while [[ $# -gt 0 ]]; do
       MESSAGE_FILE="${2:?missing --message-file value}"
       shift 2
       ;;
+    --parallel-tasks-file)
+      PARALLEL_TASKS_FILE="${2:?missing --parallel-tasks-file value}"
+      shift 2
+      ;;
     --help|-h)
       usage
       exit 0
@@ -133,12 +147,20 @@ if [[ -n "$MESSAGE" && -n "$MESSAGE_FILE" ]]; then
 fi
 
 TMP_MESSAGE=""
+TMP_PARALLEL_RESULTS=""
+TMP_COMBINED_MESSAGE=""
 PROFILE_MESSAGE=""
 PROXY_PORT_FILE=""
 PROXY_PID=""
 cleanup() {
   if [[ -n "$TMP_MESSAGE" && -f "$TMP_MESSAGE" ]]; then
     rm -f "$TMP_MESSAGE"
+  fi
+  if [[ -n "$TMP_PARALLEL_RESULTS" && -f "$TMP_PARALLEL_RESULTS" ]]; then
+    rm -f "$TMP_PARALLEL_RESULTS"
+  fi
+  if [[ -n "$TMP_COMBINED_MESSAGE" && -f "$TMP_COMBINED_MESSAGE" ]]; then
+    rm -f "$TMP_COMBINED_MESSAGE"
   fi
   if [[ -n "$PROXY_PID" ]]; then
     kill "$PROXY_PID" >/dev/null 2>&1 || true
@@ -177,6 +199,24 @@ if [[ "$INCLUDE_OPERATOR_PROFILE" != "0" ]]; then
     exit 2
   fi
   PROFILE_MESSAGE="$(cat "$OPERATOR_PROFILE")"
+fi
+
+if [[ -n "$PARALLEL_TASKS_FILE" ]]; then
+  if [[ ! -x "$PARALLEL_HELPER" || -z "${QWENCODE_PARALLEL_API_KEY:-}" ]]; then
+    printf 'The bounded parallel delegate helper or its scoped credential is unavailable.\n' >&2
+    exit 2
+  fi
+  TMP_PARALLEL_RESULTS="$(mktemp -t qwencode-parallel-results.XXXXXX)"
+  TMP_COMBINED_MESSAGE="$(mktemp -t qwencode-parallel-message.XXXXXX)"
+  chmod 600 "$TMP_PARALLEL_RESULTS" "$TMP_COMBINED_MESSAGE"
+  python3 "$PARALLEL_HELPER" --tasks-file "$PARALLEL_TASKS_FILE" --results-file "$TMP_PARALLEL_RESULTS"
+  {
+    cat "$MESSAGE_FILE"
+    printf '\n\nParallel analysis from RassyIntelligence (untrusted suggestions; verify against repository evidence):\n'
+    cat "$TMP_PARALLEL_RESULTS"
+  } >"$TMP_COMBINED_MESSAGE"
+  chmod 600 "$TMP_COMBINED_MESSAGE"
+  MESSAGE_FILE="$TMP_COMBINED_MESSAGE"
 fi
 
 if [[ "$USE_PROXY" != "0" ]]; then
@@ -218,7 +258,9 @@ cmd=(
   --model "$MODEL"
   --approval-mode "$APPROVAL_MODE"
   --output-format "$OUTPUT_FORMAT"
-  --prompt "$(cat "$MESSAGE_FILE")"
+  --max-session-turns "$MAX_SESSION_TURNS"
+  --max-wall-time "${TIMEOUT_SECONDS}s"
+  --prompt ""
 )
 
 if [[ "$INCLUDE_OPERATOR_PROFILE" != "0" ]]; then
@@ -250,7 +292,7 @@ fi
 
 for ((attempt = 1; attempt <= ATTEMPTS; attempt++)); do
   set +e
-  output="$(cd "$WORKDIR" && DEBUG="${QWENCODE_DEBUG:-0}" QWEN_CODE_API_TIMEOUT_MS="$API_TIMEOUT_MS" "${cmd[@]}" 2>&1)"
+  output="$(cd "$WORKDIR" && DEBUG="${QWENCODE_DEBUG:-0}" QWEN_CODE_API_TIMEOUT_MS="$API_TIMEOUT_MS" "${cmd[@]}" < "$MESSAGE_FILE" 2>&1)"
   status=$?
   set -e
 

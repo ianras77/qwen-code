@@ -38,6 +38,9 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+if [[ -z "$prompt" ]]; then
+  prompt="$(cat)"
+fi
 if [[ -n "${QWEN_FAKE_ARGS_FILE:-}" ]]; then
   printf '%s\\n' "${all_args[@]}" >"$QWEN_FAKE_ARGS_FILE"
 fi
@@ -114,6 +117,46 @@ def test_wrapper_uses_coding_lane_without_cross_lane_fallback(tmp_path: Path) ->
     assert "--bare" not in args
 
 
+def test_wrapper_streams_prompt_on_stdin_and_keeps_it_out_of_argv(tmp_path: Path) -> None:
+    fake_qwen = make_fake_qwen(tmp_path)
+    args_path = tmp_path / "args.txt"
+    secret_marker = "private-task-marker-7f9d"
+    result = run_invoke(fake_qwen, secret_marker, QWEN_FAKE_ARGS_FILE=str(args_path), QWENCODE_INCLUDE_OPERATOR_PROFILE="0")
+
+    assert result.returncode == 0, result.stderr
+    assert secret_marker in result.stdout
+    assert secret_marker not in args_path.read_text(encoding="utf-8")
+    args = args_path.read_text(encoding="utf-8").splitlines()
+    assert args[args.index("--prompt") + 1] == ""
+
+
+def test_wrapper_requires_parallel_key_before_starting_qwen(tmp_path: Path) -> None:
+    fake_qwen = make_fake_qwen(tmp_path)
+    task_file = tmp_path / "tasks.json"
+    task_file.write_text('{"tasks":[]}\n', encoding="utf-8")
+    task_file.chmod(0o600)
+    empty_env = tmp_path / "empty.env"
+    empty_env.write_text("", encoding="utf-8")
+    empty_env.chmod(0o600)
+    env = {
+        **os.environ,
+        "QWENCODE_BIN": str(fake_qwen),
+        "QWENCODE_USE_PROXY": "0",
+        "QWENCODE_OPENAI_LOGGING": "0",
+        "QWENCODE_HAND_ATTEMPTS": "1",
+        "RASSYMIND_APP_ENV": str(empty_env),
+        "QWENCODE_RASSYINTELLIGENCE_API_KEY": "synthetic-code-key",
+        "QWENCODE_PARALLEL_API_KEY": "",
+        "QWENCODE_INCLUDE_OPERATOR_PROFILE": "0",
+    }
+    result = subprocess.run(
+        [str(INVOKE), "--workdir", str(ROOT), "--message", "synthetic coding task", "--parallel-tasks-file", str(task_file)],
+        cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+    )
+    assert result.returncode == 2
+    assert "scoped credential is unavailable" in result.stderr
+
+
 def test_wrapper_bare_mode_is_explicit_diagnostic_opt_in(tmp_path: Path) -> None:
     fake_qwen = make_fake_qwen(tmp_path)
     args_path = tmp_path / "args.txt"
@@ -142,3 +185,15 @@ def test_qwen_memory_and_operator_profile_align_on_roles() -> None:
         assert phrase in profile
     for phrase in ["Hermes is the master assistant and director", "RassyIntelligence is the authenticated model"]:
         assert phrase in memory
+
+
+def test_code_lane_uses_bounded_reasoning_and_long_task_window() -> None:
+    import json
+
+    catalog_path = ROOT / "config" / "qwencode" / "rassymind-models.json"
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    code = next(model for model in catalog["models"] if model["id"] == "rassy-code")
+    assert code["reasoning_effort"] == "low"
+    assert code["reasoning_budget"] == 1024
+    assert code["timeout_ms"] == 900000
+    assert code["max_output_tokens"] == 8192

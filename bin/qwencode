@@ -11,7 +11,7 @@ if [[ ! -x "$QWEN_BIN" ]]; then
 fi
 
 if [[ -f "$RASSY_ENV" ]]; then
-  set -a
+  set +a
   # shellcheck disable=SC1090
   . "$RASSY_ENV"
   set +a
@@ -30,13 +30,17 @@ if [[ "$BASE" != */v1 ]]; then
   BASE="$BASE/v1"
 fi
 
-API_KEY="${QWENCODE_OPENAI_API_KEY:-${QWENCODE_RASSYINTELLIGENCE_API_KEY:-${OPENAI_API_KEY:-${RASSYMIND_API_KEY:-}}}}"
+API_KEY="${QWENCODE_OPENAI_API_KEY:-${QWENCODE_RASSYINTELLIGENCE_API_KEY:-}}"
 if [[ -z "$API_KEY" ]]; then
-  printf 'No API key available. Expected RASSYMIND_API_KEY via %s.\n' "$RASSY_ENV" >&2
+  printf 'No dedicated Qwen Code API key is available via %s.\n' "$RASSY_ENV" >&2
   exit 2
 fi
 
 export OPENAI_API_KEY="$API_KEY"
+PARALLEL_API_KEY="${QWENCODE_PARALLEL_API_KEY:-}"
+if [[ -n "$PARALLEL_API_KEY" ]]; then
+  export QWENCODE_PARALLEL_API_KEY="$PARALLEL_API_KEY"
+fi
 export OPENAI_BASE_URL="$BASE"
 export OPENAI_MODEL="${QWENCODE_OPENAI_MODEL:-rassy-code}"
 case "$OPENAI_MODEL" in
@@ -49,7 +53,9 @@ export QWEN_RUNTIME_DIR="${QWEN_RUNTIME_DIR:-${ROOT}/state/qwen-runtime}"
 export QWEN_CODE_API_TIMEOUT_MS="${QWENCODE_API_TIMEOUT_MS:-${QWEN_CODE_API_TIMEOUT_MS:-300000}}"
 # RassyIntelligence reserves bounded request capacity; do not let Qwen's 32K default
 # over-reserve a lane for ordinary coding turns.
-if [[ "$OPENAI_MODEL" == "rassy-mind" || "$OPENAI_MODEL" == "rassy-code" ]]; then
+if [[ "$OPENAI_MODEL" == "rassy-code" ]]; then
+  DEFAULT_MAX_OUTPUT_TOKENS=8192
+elif [[ "$OPENAI_MODEL" == "rassy-mind" ]]; then
   DEFAULT_MAX_OUTPUT_TOKENS=4096
 else
   DEFAULT_MAX_OUTPUT_TOKENS=2048

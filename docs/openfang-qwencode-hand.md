@@ -7,7 +7,7 @@ the system director and RassyIntelligence remains model truth.
 ## Installed path
 
 - Source: `/data/apps/qwencode`
-- CLI: `/data/apps/qwencode/bin/qwencode` (currently Qwen Code 0.21.3)
+- CLI: `/data/apps/qwencode/bin/qwencode` (Qwen Code 0.28.4)
 - OpenFang hand: `/data/apps/openfang/hands/qwencode/HAND.toml`
 - Invocation wrapper: `/data/apps/qwencode/scripts/invoke-qwencode-hand.sh`
 - Isolated Qwen home: `/data/apps/qwencode/state/qwen-home`
@@ -15,9 +15,10 @@ the system director and RassyIntelligence remains model truth.
 - Managed OpenFang skill: `config/qwencode/skills/openfang-handoff/SKILL.md`
 - Operator context: `config/qwencode/server-operator-profile.md`
 
-The CLI wrapper sources the RassyIntelligence credential at runtime and exports it only
-to the Qwen process. Never copy credentials into prompts, settings, reports, or
-shell output. The setup reconciler atomically updates the managed RassyIntelligence
+The CLI wrapper reads the dedicated Qwen Code managed key at runtime, does not
+export unrelated environment-file credentials, and passes handoff text over
+stdin. Never copy credentials into prompts, settings, reports, or shell output.
+The setup reconciler atomically updates the managed RassyIntelligence
 entries in the isolated Qwen settings, preserves unrelated settings/providers,
 and installs the OpenFang handoff skill. Run it with:
 
@@ -39,19 +40,38 @@ results. Qwen Code uses the selected route for the actual repository work:
 | `rassy-utility` | Lightweight support work                |  32,768 |
 
 Qwen Code's provider entries carry their own `contextWindowSize`, timeout, and
-output budget. The provider layer is sealed, so a top-level setting or an
+output budget. The Code route uses explicit `reasoning_effort: low` to avoid the
+Qwen3.8 template's expensive implicit `xhigh` mode; the Mind route retains its
+separate reasoning policy. Code API calls can wait up to 15 minutes, while a
+hand run defaults to a one-hour wall clock and 100 model turns. These are bounds,
+not targets; set `QWENCODE_HAND_TIMEOUT_SECONDS` or
+`QWENCODE_MAX_SESSION_TURNS` for a specific project. The provider layer is
+sealed, so a top-level setting or an
 environment override does not fill missing fields on a listed provider model.
 The reconciler keeps those per-route values explicit. Requests remain on the
 selected lane after capacity errors; automatic fallback could silently change
 the model, context or tool behavior without request-specific qualification.
 
+For parallel read-only analysis, Hermes or OpenFang can pass a protected task
+file to the handoff wrapper with `--parallel-tasks-file`. The wrapper sends two
+or three independent, self-contained text requests at once to distinct Mind,
+Fast, and Utility lanes, checks each returned route identity, and gives the
+results to Qwen Code as untrusted context. This runs before the Qwen Code process
+starts, so its `bwrap` sandbox remains enabled. Delegates receive no file, shell,
+or model-tool schemas; Qwen Code remains the only writer and test runner. Input,
+output, timeout, lane and endpoint are bounded, and calls are not retried. The
+three routes use a separate managed credential limited to chat on those lanes;
+Code keeps its own key. Task files must be mode 0600 and must not contain
+credentials or unrelated private data.
+
 ## Native Qwen Code behavior
 
 Normal hand runs do not pass `--bare`: Qwen Code can load the trusted repo's
-`QWEN.md`, project skills, settings, and its built-in coding tools. The
-server-operator profile is passed as a system prompt. The isolated Qwen home
-contains no global MCP servers, so its baseline remains focused; a repository's
-own MCP configuration is subject to Qwen Code's trust rules. Set
+`QWEN.md`, project skills, settings, built-in coding tools, and the managed
+server-operator profile. A repository's MCP configuration is subject to Qwen
+Code's trust rules. The Qwen runtime sandbox disables MCP and agent execution;
+parallel calls therefore run in the handoff wrapper before the sandboxed Qwen
+process starts. Set
 `QWENCODE_BARE=1` only for isolated diagnostics.
 
 The default approval mode is `plan`. Use `auto-edit` only when Hermes has

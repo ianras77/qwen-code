@@ -11,22 +11,27 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_CATALOG = ROOT / "config" / "qwencode" / "rassymind-models.json"
 DEFAULT_HOME = ROOT / "state" / "qwen-home"
-SKILL_SOURCE = ROOT / "config" / "qwencode" / "skills" / "openfang-handoff" / "SKILL.md"
+SKILL_SOURCES = sorted((ROOT / "config" / "qwencode" / "skills").glob("*/SKILL.md"))
 def desired_model(row: dict, base_url: str) -> dict:
+    sampling_params = {
+        "temperature": 0.2,
+        "max_tokens": row["max_output_tokens"],
+    }
+    if row.get("reasoning_effort"):
+        sampling_params["reasoning_effort"] = row["reasoning_effort"]
+    if row.get("reasoning_budget"):
+        sampling_params["reasoning_budget"] = row["reasoning_budget"]
     return {
         "id": row["id"],
         "name": row["name"],
         "description": row["description"],
         "baseUrl": base_url,
-        "envKey": "OPENAI_API_KEY",
+        "envKey": row.get("env_key", "OPENAI_API_KEY"),
         "generationConfig": {
             "timeout": row["timeout_ms"],
             "maxRetries": row["max_retries"],
             "contextWindowSize": row["context_window_size"],
-            "samplingParams": {
-                "temperature": 0.2,
-                "max_tokens": row["max_output_tokens"],
-            },
+            "samplingParams": sampling_params,
         },
     }
 
@@ -51,6 +56,15 @@ def reconcile(existing: dict, catalog: dict) -> dict:
     privacy = dict(result.get("privacy") or {})
     privacy["usageStatisticsEnabled"] = False
     result["privacy"] = privacy
+
+    # The sandboxed Qwen process cannot host MCP servers. Hermes/OpenFang uses
+    # the handoff wrapper to run bounded, tool-free inference before Qwen starts.
+    servers = dict(result.get("mcpServers") or {})
+    servers.pop("rassy-parallel", None)
+    if servers:
+        result["mcpServers"] = servers
+    else:
+        result.pop("mcpServers", None)
 
     # Keep model-issued tools inside the active workspace and prevent shell
     # tools from reaching the host network. This is an operator-level setting;
@@ -99,12 +113,24 @@ def write_atomic(path: Path, data: dict) -> None:
 
 
 def sync_skill(home: Path, check: bool) -> bool:
-    destination = home / "skills" / "openfang-handoff" / "SKILL.md"
-    content = SKILL_SOURCE.read_text(encoding="utf-8")
-    changed = not destination.exists() or destination.read_text(encoding="utf-8") != content
-    if changed and not check:
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(content, encoding="utf-8")
+    changed = False
+    for source in SKILL_SOURCES:
+        destination = home / "skills" / source.parent.name / "SKILL.md"
+        content = source.read_text(encoding="utf-8")
+        skill_changed = not destination.exists() or destination.read_text(encoding="utf-8") != content
+        changed = changed or skill_changed
+        if skill_changed and not check:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            fd, raw = tempfile.mkstemp(prefix=".SKILL.", suffix=".tmp", dir=destination.parent)
+            temp = Path(raw)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                    stream.write(content)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                temp.replace(destination)
+            finally:
+                temp.unlink(missing_ok=True)
     return changed
 
 
@@ -125,9 +151,11 @@ def main() -> int:
     if changed and not args.check:
         write_atomic(settings_path, updated)
     if not args.quiet:
-        state = "drift" if (changed or skill_changed) and args.check else "updated" if (changed or skill_changed) else "aligned"
+        any_changed = changed or skill_changed
+        state = "drift" if any_changed and args.check else "updated" if any_changed else "aligned"
         print(f"qwencode_rassymind_models={state} count={len(catalog['models'])} default={catalog['default_model']}")
         print(f"qwencode_openfang_skill={'drift' if skill_changed and args.check else 'updated' if skill_changed else 'aligned'}")
+        print("qwencode_parallel_delegate=handoff-wrapper")
     return 1 if (changed or skill_changed) and args.check else 0
 
 
