@@ -3,18 +3,11 @@ set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 QWEN_BIN="${ROOT}/bin/qwen"
-RASSY_ENV="${QWENCODE_RASSY_ENV:-/data/rassyintelligence/.env}"
+RASSY_ENV="${RASSYINTELLIGENCE_ENV_FILE:-/data/apps/rassyintel/.env}"
 
 if [[ ! -x "$QWEN_BIN" ]]; then
   printf 'Qwen runtime wrapper is missing or not executable: %s\n' "$QWEN_BIN" >&2
   exit 127
-fi
-
-if [[ -f "$RASSY_ENV" ]]; then
-  set +a
-  # shellcheck disable=SC1090
-  . "$RASSY_ENV"
-  set +a
 fi
 
 # Never emit prompts, tool I/O, or responses to telemetry, regardless of
@@ -24,49 +17,53 @@ export QWEN_TELEMETRY_LOG_PROMPTS=false
 export QWEN_TELEMETRY_INCLUDE_SENSITIVE_SPAN_ATTRIBUTES=false
 export QWEN_USAGE_STATISTICS_ENABLED=false
 
-BASE="${QWENCODE_OPENAI_BASE_URL:-${OPENAI_BASE_URL:-${RASSYMIND_BASE_URL:-http://127.0.0.1:8844}}}"
+BASE="${QWENCODE_RASSYINTELLIGENCE_BASE_URL:-http://127.0.0.1:8844}"
 BASE="${BASE%/}"
 if [[ "$BASE" != */v1 ]]; then
   BASE="$BASE/v1"
 fi
+if [[ ! "$BASE" =~ ^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?/v1$ ]]; then
+  printf 'Qwen Code may connect only to the loopback RassyIntelligence API.\n' >&2
+  exit 2
+fi
 
-API_KEY="${QWENCODE_OPENAI_API_KEY:-${QWENCODE_RASSYINTELLIGENCE_API_KEY:-}}"
+API_KEY=""
+if [[ -f "$RASSY_ENV" ]]; then
+  API_KEY="$(python3 "${ROOT}/scripts/read-env-value.py" "$RASSY_ENV" QWENCODE_RASSYINTELLIGENCE_API_KEY 2>/dev/null || true)"
+else
+  API_KEY="${QWENCODE_RASSYINTELLIGENCE_API_KEY:-}"
+fi
 if [[ -z "$API_KEY" ]]; then
   printf 'No dedicated Qwen Code API key is available via %s.\n' "$RASSY_ENV" >&2
   exit 2
 fi
 
 export OPENAI_API_KEY="$API_KEY"
-PARALLEL_API_KEY="${QWENCODE_PARALLEL_API_KEY:-}"
-if [[ -n "$PARALLEL_API_KEY" ]]; then
-  export QWENCODE_PARALLEL_API_KEY="$PARALLEL_API_KEY"
-fi
+export QWENCODE_RASSYINTELLIGENCE_API_KEY="$API_KEY"
 export OPENAI_BASE_URL="$BASE"
-export OPENAI_MODEL="${QWENCODE_OPENAI_MODEL:-rassy-code}"
-case "$OPENAI_MODEL" in
-  rassy-code|rassy-mind|rassy-fast|rassy-utility) ;;
-  *) printf 'Unsupported RassyIntelligence model: %s\n' "$OPENAI_MODEL" >&2; exit 2 ;;
-esac
-export QWEN_MODEL="${QWEN_MODEL:-$OPENAI_MODEL}"
+export OPENAI_MODEL="rassy-code"
+export QWEN_MODEL="rassy-code"
 export QWEN_HOME="${QWEN_HOME:-${ROOT}/state/qwen-home}"
 export QWEN_RUNTIME_DIR="${QWEN_RUNTIME_DIR:-${ROOT}/state/qwen-runtime}"
 export QWEN_CODE_API_TIMEOUT_MS="${QWENCODE_API_TIMEOUT_MS:-${QWEN_CODE_API_TIMEOUT_MS:-300000}}"
-# RassyIntelligence reserves bounded request capacity; do not let Qwen's 32K default
-# over-reserve a lane for ordinary coding turns.
-if [[ "$OPENAI_MODEL" == "rassy-code" ]]; then
-  DEFAULT_MAX_OUTPUT_TOKENS=8192
-elif [[ "$OPENAI_MODEL" == "rassy-mind" ]]; then
-  DEFAULT_MAX_OUTPUT_TOKENS=4096
-else
-  DEFAULT_MAX_OUTPUT_TOKENS=2048
-fi
-export QWEN_CODE_MAX_OUTPUT_TOKENS="${QWENCODE_MAX_OUTPUT_TOKENS:-${QWEN_CODE_MAX_OUTPUT_TOKENS:-$DEFAULT_MAX_OUTPUT_TOKENS}}"
+export QWEN_CODE_MAX_OUTPUT_TOKENS="${QWENCODE_MAX_OUTPUT_TOKENS:-${QWEN_CODE_MAX_OUTPUT_TOKENS:-8192}}"
 # Run the current standalone package with the host's maintained Node runtime.
 # The previous bundled Node remains on disk only for package rollback.
 export PATH="${ROOT}/bin:/usr/local/bin:/usr/bin:/bin:${PATH}"
 
-mkdir -p "$QWEN_HOME" "$QWEN_RUNTIME_DIR"
-if [[ "${QWENCODE_CONFIGURE_HOME:-1}" != "0" ]]; then
-  python3 "${ROOT}/scripts/configure-qwencode-rassymind.py" --home "$QWEN_HOME" --quiet
+if [[ -L "${ROOT}/state" || -L "$QWEN_HOME" || -L "$QWEN_RUNTIME_DIR" ]]; then
+  printf 'Qwen state paths must not be symbolic links.\n' >&2
+  exit 2
 fi
-exec "$QWEN_BIN" --auth-type openai "$@" --chat-recording=false
+mkdir -p "$QWEN_HOME" "$QWEN_RUNTIME_DIR"
+chmod 700 "${ROOT}/state" "$QWEN_HOME" "$QWEN_RUNTIME_DIR"
+if [[ "${QWENCODE_CONFIGURE_HOME:-1}" != "0" ]]; then
+  python3 "${ROOT}/scripts/configure-qwencode-rassyintelligence.py" --home "$QWEN_HOME" --base-url "$BASE" --quiet
+fi
+for arg in "$@"; do
+  if [[ "$arg" == "--model" || "$arg" == --model=* ]]; then
+    printf 'Qwen Code is restricted to the rassy-code model.\n' >&2
+    exit 2
+  fi
+done
+exec "$QWEN_BIN" --auth-type openai --model rassy-code "$@" --chat-recording=false

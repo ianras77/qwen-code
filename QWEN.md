@@ -1,8 +1,7 @@
-# Qwencode Host Memory
+# Qwen Code project guidance
 
-This checkout is installed as `/data/apps/qwencode`, the local Qwen Code hand
-for Ian's server. Use the full operator profile at
-`config/qwencode/server-operator-profile.md`.
+This checkout is the Qwen Code application at `/data/apps/qwencode`. Use the
+`hermes-handoff` skill for tasks delegated by Hermes.
 
 Key standing context:
 
@@ -10,15 +9,15 @@ Key standing context:
   planning, tool routing and approval boundaries.
 - RassyIntelligence is the authenticated model, retrieval and speech gateway.
   Its canonical lane IDs and live capability metadata are authoritative.
-- OpenCode and Qwen Code are focused coding clients. Qwen Code performs
-  repository work on its selected canonical lane; it does not change routes,
-  credentials, GPU placement or production services on its own.
-- Any remaining OpenFang integration is a subordinate compatibility tool, not
-  the system director or source of RassyIntelligence model truth.
-- Qwencode should be the broad server-operator coding peer: repo scouting,
-  patch trials, architectural mapping, and independent review before ship.
-- Runtipi drift is normal here. Source checkout, installed app tree, generated
-  compose, user-config env, app-data env, and live container env can all differ.
+- Qwen Code performs repository work on `rassy-code`; it does not choose other
+  RassyIntelligence lanes or change credentials, GPU placement, or services.
+- Hermes supplies a clean isolated worktree and an explicit test command for
+  edit tasks. The Qwen worker cannot deploy, push, or reach the host network.
+- Keep Qwen Code source, pinned CLI and Node runtime, settings, and durable state inside this
+  application folder. Use `/tmp` for disposable work and `/models-fast` for
+  model files; do not install application state in a user's home directory.
+- Runtipi source, installed app tree, generated compose, app-data env, and live
+  container env can differ. Verify the layer that owns the requested behavior.
 - Never expose secrets. Do not echo raw env files, bearer tokens, API keys, or
   database credentials.
 - Practice proof before claiming success. Verify with live APIs, health checks,

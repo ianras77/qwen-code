@@ -9,9 +9,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL_CATALOG = ROOT / "config" / "qwencode" / "rassymind-models.json"
+MODEL_CATALOG = ROOT / "config" / "qwencode" / "rassyintelligence-models.json"
 DEFAULT_HOME = ROOT / "state" / "qwen-home"
 SKILL_SOURCES = sorted((ROOT / "config" / "qwencode" / "skills").glob("*/SKILL.md"))
+
+
 def desired_model(row: dict, base_url: str) -> dict:
     sampling_params = {
         "temperature": 0.2,
@@ -25,6 +27,7 @@ def desired_model(row: dict, base_url: str) -> dict:
         "id": row["id"],
         "name": row["name"],
         "description": row["description"],
+        "wireApi": "chat-completions",
         "baseUrl": base_url,
         "envKey": row.get("env_key", "OPENAI_API_KEY"),
         "generationConfig": {
@@ -57,10 +60,10 @@ def reconcile(existing: dict, catalog: dict) -> dict:
     privacy["usageStatisticsEnabled"] = False
     result["privacy"] = privacy
 
-    # The sandboxed Qwen process cannot host MCP servers. Hermes/OpenFang uses
-    # the handoff wrapper to run bounded, tool-free inference before Qwen starts.
+    # Hermes owns orchestration. The sandboxed Qwen worker receives one bounded
+    # coding task and does not connect to other MCP services.
     servers = dict(result.get("mcpServers") or {})
-    servers.pop("rassy-parallel", None)
+    servers.clear()
     if servers:
         result["mcpServers"] = servers
     else:
@@ -135,8 +138,9 @@ def sync_skill(home: Path, check: bool) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Reconcile Qwen Code's RassyMind model routes.")
+    parser = argparse.ArgumentParser(description="Reconcile Qwen Code's RassyIntelligence model route.")
     parser.add_argument("--home", type=Path, default=Path(os.environ.get("QWEN_HOME", DEFAULT_HOME)))
+    parser.add_argument("--base-url", default=os.environ.get("QWENCODE_OPENAI_BASE_URL", ""))
     parser.add_argument("--check", action="store_true", help="Report drift without writing settings.")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args()
@@ -144,6 +148,8 @@ def main() -> int:
     settings_path = args.home.expanduser() / "settings.json"
     existing = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {"$version": 1}
     catalog = json.loads(MODEL_CATALOG.read_text(encoding="utf-8"))
+    if args.base_url:
+        catalog["base_url"] = args.base_url.rstrip("/")
     updated = reconcile(existing, catalog)
     changed = updated != existing
     skill_changed = sync_skill(args.home.expanduser(), args.check)
@@ -153,9 +159,8 @@ def main() -> int:
     if not args.quiet:
         any_changed = changed or skill_changed
         state = "drift" if any_changed and args.check else "updated" if any_changed else "aligned"
-        print(f"qwencode_rassymind_models={state} count={len(catalog['models'])} default={catalog['default_model']}")
-        print(f"qwencode_openfang_skill={'drift' if skill_changed and args.check else 'updated' if skill_changed else 'aligned'}")
-        print("qwencode_parallel_delegate=handoff-wrapper")
+        print(f"qwencode_rassyintelligence_models={state} count={len(catalog['models'])} default={catalog['default_model']}")
+        print(f"qwencode_hermes_skill={'drift' if skill_changed and args.check else 'updated' if skill_changed else 'aligned'}")
     return 1 if (changed or skill_changed) and args.check else 0
 
 
