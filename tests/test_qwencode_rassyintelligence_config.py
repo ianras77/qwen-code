@@ -50,8 +50,8 @@ class QwenConfigTests(unittest.TestCase):
 
         self.assertEqual(set(by_id), {"rassy-code"})
         self.assertEqual(set(result["modelProviders"]), {"openai"})
-        self.assertEqual(by_id["rassy-code"]["generationConfig"]["contextWindowSize"], 65536)
-        self.assertEqual(by_id["rassy-code"]["generationConfig"]["samplingParams"]["max_tokens"], 8192)
+        self.assertEqual(by_id["rassy-code"]["generationConfig"]["contextWindowSize"], 4096)
+        self.assertEqual(by_id["rassy-code"]["generationConfig"]["samplingParams"]["max_tokens"], 1024)
         self.assertEqual(by_id["rassy-code"]["generationConfig"]["samplingParams"]["reasoning_effort"], "low")
         self.assertEqual(by_id["rassy-code"]["generationConfig"]["samplingParams"]["reasoning_budget"], 1024)
         self.assertEqual(by_id["rassy-code"]["envKey"], "QWENCODE_RASSYINTELLIGENCE_API_KEY")
