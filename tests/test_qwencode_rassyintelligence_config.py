@@ -24,6 +24,12 @@ def load_module():
 
 
 class QwenConfigTests(unittest.TestCase):
+    def test_wrapper_output_default_matches_locked_code_lane(self) -> None:
+        catalog = json.loads((ROOT / "config/qwencode/rassyintelligence-models.json").read_text())
+        wrapper = (ROOT / "bin/qwencode").read_text()
+        self.assertEqual(catalog["models"][0]["max_output_tokens"], 1024)
+        self.assertIn("${QWEN_CODE_MAX_OUTPUT_TOKENS:-1024}", wrapper)
+
     def test_reconcile_pins_code_route_and_privacy_settings(self) -> None:
         configure = load_module()
         catalog = json.loads((ROOT / "config/qwencode/rassyintelligence-models.json").read_text())
@@ -50,7 +56,7 @@ class QwenConfigTests(unittest.TestCase):
 
         self.assertEqual(set(by_id), {"rassy-code"})
         self.assertEqual(set(result["modelProviders"]), {"openai"})
-        self.assertEqual(by_id["rassy-code"]["generationConfig"]["contextWindowSize"], 4096)
+        self.assertEqual(by_id["rassy-code"]["generationConfig"]["contextWindowSize"], 8192)
         self.assertEqual(by_id["rassy-code"]["generationConfig"]["samplingParams"]["max_tokens"], 1024)
         self.assertEqual(by_id["rassy-code"]["generationConfig"]["samplingParams"]["reasoning_effort"], "low")
         self.assertEqual(by_id["rassy-code"]["generationConfig"]["samplingParams"]["reasoning_budget"], 1024)
