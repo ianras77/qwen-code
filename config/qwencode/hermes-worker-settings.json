@@ -1,0 +1,61 @@
+{
+  "$version": 1,
+  "general": {
+    "chatRecording": false,
+    "enableAutoUpdate": false
+  },
+  "telemetry": {
+    "enabled": false,
+    "logPrompts": false,
+    "includeSensitiveSpanAttributes": false
+  },
+  "privacy": {
+    "usageStatisticsEnabled": false
+  },
+  "tools": {
+    "executionSandbox": {
+      "backend": "bwrap",
+      "filesystem": "workspace-write",
+      "network": "closed"
+    }
+  },
+  "modelProviders": {
+    "openai": [
+      {
+        "id": "rassy-code",
+        "name": "Rassy Code",
+        "description": "Primary Qwen Code lane for implementation and tool use.",
+        "wireApi": "chat-completions",
+        "baseUrl": "http://127.0.0.1:8844/v1",
+        "envKey": "QWENCODE_RASSYINTELLIGENCE_API_KEY",
+        "generationConfig": {
+          "timeout": 900000,
+          "maxRetries": 1,
+          "contextWindowSize": 8192,
+          "samplingParams": {
+            "temperature": 0.2,
+            "max_tokens": 512,
+            "reasoning_effort": "low",
+            "reasoning_budget": 256
+          }
+        }
+      }
+    ]
+  },
+  "model": {
+    "name": "rassy-code",
+    "baseUrl": "http://127.0.0.1:8844/v1",
+    "skipStartupContext": false,
+    "generationConfig": {
+      "timeout": 900000,
+      "maxRetries": 1,
+      "contextWindowSize": 8192,
+      "samplingParams": {
+        "temperature": 0.2,
+        "max_tokens": 512,
+        "reasoning_effort": "low",
+        "reasoning_budget": 256
+      }
+    }
+  }
+}

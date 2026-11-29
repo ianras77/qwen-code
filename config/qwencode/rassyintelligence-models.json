@@ -11,10 +11,10 @@
       "context_window_size": 8192,
       "timeout_ms": 900000,
       "max_retries": 1,
-      "max_output_tokens": 1024,
+      "max_output_tokens": 512,
       "env_key": "QWENCODE_RASSYINTELLIGENCE_API_KEY",
       "reasoning_effort": "low",
-      "reasoning_budget": 1024
+      "reasoning_budget": 256
     }
   ]
 }
