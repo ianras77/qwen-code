@@ -31,12 +31,12 @@
         "generationConfig": {
           "timeout": 900000,
           "maxRetries": 1,
-          "contextWindowSize": 8192,
+          "contextWindowSize": 40960,
           "samplingParams": {
             "temperature": 0.2,
-            "max_tokens": 512,
+            "max_tokens": 8192,
             "reasoning_effort": "low",
-            "reasoning_budget": 256
+            "reasoning_budget": 4096
           }
         }
       }
@@ -49,12 +49,12 @@
     "generationConfig": {
       "timeout": 900000,
       "maxRetries": 1,
-      "contextWindowSize": 8192,
+      "contextWindowSize": 40960,
       "samplingParams": {
         "temperature": 0.2,
-        "max_tokens": 512,
+        "max_tokens": 8192,
         "reasoning_effort": "low",
-        "reasoning_budget": 256
+        "reasoning_budget": 4096
       }
     }
   }
