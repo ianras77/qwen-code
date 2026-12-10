@@ -8,7 +8,7 @@
       "id": "rassy-code",
       "name": "Rassy Code",
       "description": "Primary Qwen Code lane for implementation and tool use.",
-      "context_window_size": 40960,
+      "context_window_size": 49152,
       "timeout_ms": 900000,
       "max_retries": 1,
       "max_output_tokens": 8192,

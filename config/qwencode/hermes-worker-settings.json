@@ -31,7 +31,7 @@
         "generationConfig": {
           "timeout": 900000,
           "maxRetries": 1,
-          "contextWindowSize": 40960,
+          "contextWindowSize": 49152,
           "samplingParams": {
             "temperature": 0.2,
             "max_tokens": 8192,
@@ -49,7 +49,7 @@
     "generationConfig": {
       "timeout": 900000,
       "maxRetries": 1,
-      "contextWindowSize": 40960,
+      "contextWindowSize": 49152,
       "samplingParams": {
         "temperature": 0.2,
         "max_tokens": 8192,
